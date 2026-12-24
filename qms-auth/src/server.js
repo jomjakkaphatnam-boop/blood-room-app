@@ -31,6 +31,7 @@ async function authenticate(req, res, next) {
     if (!match) return res.status(401).json({ error: 'AUTH_REQUIRED' });
     // checkRevoked=true rejects disabled/revoked Firebase sessions.
     req.identity = await admin.auth().verifyIdToken(match[1], true);
+    if (req.identity.email_verified !== true) return res.status(403).json({ error: 'EMAIL_NOT_VERIFIED' });
     next();
   } catch (_) {
     return res.status(401).json({ error: 'INVALID_OR_REVOKED_TOKEN' });
@@ -117,6 +118,7 @@ app.post('/api/admin/users/:uid/roles', authenticate, requirePermission('USER.RO
   }
   try {
     const uid = req.params.uid;
+    if (uid === req.identity.uid) return res.status(409).json({ error: 'CANNOT_CHANGE_OWN_ROLES' });
     const userRef = db.collection('users').doc(uid);
     const userSnap = await userRef.get();
     if (!userSnap.exists) return res.status(404).json({ error: 'USER_NOT_FOUND' });
